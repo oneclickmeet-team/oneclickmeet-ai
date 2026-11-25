@@ -379,6 +379,7 @@ def test_recognition_tags_off_or_failed(make_client):
     j = make_client().post(f"{P}/place-recognitions", json={"sharedText": CAPTION}).json()
     assert j["status"] == "CANDIDATES_FOUND" and j["tagSource"] is None
     assert all(x["tags"] == [] and x["tagPostCount"] is None for x in j["candidates"])
+    assert all("price" in x and x["price"] is None for x in j["candidates"])
     r = make_client(tagger=_tagger(FakeBlog(fail=True))).post(f"{P}/place-recognitions",
                                                                  json={"sharedText": CAPTION})
     assert r.status_code == 200                                        # 블로그 장애는 인식 결과를 막지 않음
