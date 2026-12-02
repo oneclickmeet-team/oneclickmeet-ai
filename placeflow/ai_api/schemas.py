@@ -62,10 +62,14 @@ class PlaceSnapshotIn(CamelModel):
 class PlaceCandidate(CamelModel):
     """저장 전 확인용 장소 후보 (TRD CandidateSearchResponse.items). placeId 를 갖는 저장 본문이 아니다."""
     name: str
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, description="도로명 주소, 없으면 지번 주소 (표시용 한 줄)")
     latitude: float
     longitude: float
     source_url: Optional[str] = Field(None, description="장소 상세 페이지 (카카오맵·네이버 등)")
+    provider: Optional[Literal["KAKAO", "DEMO"]] = Field(None, description="장소 정보 제공자. 링크에서만 읽은 장소는 null")
+    provider_place_id: Optional[str] = Field(None, description="제공자 장소 ID (카카오 장소 id). Spring 보관함 저장 키. 제공자가 없으면 null")
+    road_address: Optional[str] = Field(None, description="도로명 주소")
+    jibun_address: Optional[str] = Field(None, description="지번 주소")
     category_label: Optional[str] = None
     category_code: Optional[CategoryCode] = None
     opening_hours: Optional[str] = Field(None, description="확보했을 때만. 없으면 앱이 '운영시간 확인 필요' 안내")
@@ -120,7 +124,8 @@ class RecognitionCandidate(PlaceCandidate):
     match_reasons: list[str] = Field(default_factory=list, description="주소 일치 · 이름 일치 · 이름 일부만 같아요 · 주소 다름 …")
     tags: list[PlaceTag] = Field(default_factory=list,
                                  description="(확장) 블로그 언급이 많은 순 최대 5개. 태그 기능이 꺼졌거나 언급이 없으면 []")
-    tag_post_count: Optional[int] = Field(None, description="(확장) 태그를 센 블로그 글 수 (가게 이름이 나온 글). 태그를 못 구했으면 null")
+    tag_post_count: Optional[int] = Field(None, description="(확장) 태그를 판단한 블로그 글 수 (가게 이름이 나온 글). 3개 미만이면 tags 는 [] 로 내려감. 태그를 못 구했으면 null")
+    price: Optional[int] = Field(None, description="가격(원). AI 는 가격을 추출하지 않으므로 항상 null — 사용자가 앱에서 직접 입력")
 
 
 class RecognitionGroup(CamelModel):
@@ -171,7 +176,11 @@ class CourseRecommendationRequest(CamelModel):
 class CoursePlaceOut(CamelModel):
     visit_order: int
     name: str
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, description="도로명 주소, 없으면 지번 주소 (표시용 한 줄)")
+    provider: Optional[Literal["KAKAO", "DEMO"]] = Field(None, description="장소 정보 제공자. 링크에서만 읽은 장소는 null")
+    provider_place_id: Optional[str] = Field(None, description="제공자 장소 ID (카카오 장소 id). Spring 보관함 저장 키. 제공자가 없으면 null")
+    road_address: Optional[str] = Field(None, description="도로명 주소")
+    jibun_address: Optional[str] = Field(None, description="지번 주소")
     latitude: float
     longitude: float
     category_code: Optional[CategoryCode] = None
