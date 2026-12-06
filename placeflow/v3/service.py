@@ -1,6 +1,6 @@
 """V3 서비스 계층 — 화면(엔드포인트) 단위의 함수 모음.
 
-백엔드는 이 클래스를 그대로 import 해서 쓰거나(같은 Python 서버), 메서드 시그니처를 참고해 다른 언어로 옮기면 됩니다.
+로컬 실험 화면(v3/api.py)과 테스트에서 씁니다. Spring 백엔드는 이 클래스를 쓰지 않고 AI 내부 API(/internal/v1, placeflow/ai_api)를 호출합니다.
 모든 메서드는 JSON 직렬화 가능한 dict 를 돌려주고, 규칙 위반은 DomainError(code, message) 를 올립니다.
 자세한 계약은 docs/API_CONVENTION.md 참고.
 """
