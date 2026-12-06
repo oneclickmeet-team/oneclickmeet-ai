@@ -12,7 +12,7 @@
 
 - 서버 코드는 AI 서버를 `POST /v1/places/extract/text|image` → `{placeNames: [...]}` 로 부르도록 되어 있습니다(제안안).
 - 실제 AI 서버는 **`/internal/v1/*`** 경로이고, 이름만 주지 않고 **카카오 검색·매칭이 끝난 후보 목록**을 돌려줍니다.
-- 그래서 연동하려면 (1) 호출 경로·요청·응답 DTO를 바꾸고, (2) 후보 → 보관함 저장 필드 매핑을 맞추고, (3) 코스 추천을 Spring 엔진으로 둘지 AI R01로 넘길지 정해야 합니다.
+- 그래서 연동하려면 (1) 호출 경로·요청·응답 DTO를 바꾸고, (2) 후보 → 보관함 저장 필드 매핑을 맞추고, (3) 코스 추천을 AI R01로 넘겼습니다(5절, 반영 완료).
 - **AI 쪽 반영 완료 (2026-11-06):** 후보와 추천 코스의 외부 장소에 `provider`·`providerPlaceId`(카카오 장소 id)와 `roadAddress`·`jibunAddress`를 추가했습니다. 보관함 저장에 필요한 값을 그대로 받을 수 있습니다.
 
 ---
@@ -71,7 +71,7 @@ ai:
 |---|---|---|---|
 | 링크·공유 텍스트로 장소 찾기 | `POST /internal/v1/place-recognitions` | `POST /api/v1/places/resolve/link` → AI `/v1/places/extract/text` | **O (경로·DTO 변경)** |
 | 스크린샷으로 장소 찾기 | `POST /internal/v1/place-image-recognitions` (multipart) | `POST /api/v1/places/resolve/image` → AI `/v1/places/extract/image` | **O (경로·DTO 변경)** |
-| 코스 추천 | `POST /internal/v1/course-recommendations` | Spring 자체 엔진 (`CourseRecommendationService`) | 결정 필요 (5절) |
+| 코스 추천 | `POST /internal/v1/course-recommendations` | `FastApiCourseRecommender`로 AI 호출 | 반영 완료 (5절) |
 | 지원 지역 | `GET /internal/v1/regions` | `SupportedArea` enum | 선택 |
 | 키워드·좌표 장소 검색 | `GET /internal/v1/place-candidates` | Spring이 카카오 직접 호출 | 선택 (지금대로 둬도 됨) |
 | 코스 편집 교체 후보 | `POST /internal/v1/place-candidates/replacements` | 없음 | 선택 |
@@ -158,17 +158,16 @@ Spring이 할 일:
 
 ---
 
-## 5. 코스 추천 (R01) — 결정 필요
+## 5. 코스 추천 (R01) — AI R01 위임으로 확정
 
-지금 Spring에는 자체 추천 엔진이 있고(`CourseRecommendationService` + `CourseBuilder`, 키워드 "카페·맛집·전시" 검색), AI 서버에도 R01 엔진이 있습니다. 둘 중 하나를 정해야 합니다.
+Spring 자체 엔진(`CourseBuilder`) 대신 **AI 서버 R01에 위임**하기로 정했고, 서버에 `FastApiCourseRecommender`로 반영되어 있습니다(2026-12-02 서버 코드 기준).
 
-| | A. Spring 엔진 유지 | B. AI R01로 위임 (AI 파트 권장) |
-|---|---|---|
-| 기능 | 기준 장소/지역 + 반경 1km + 도보 10분 | 위 + **장소 수 3~5 선택 · 방문 순서별 카테고리 지정 · 필수 장소 위치 지정 · 다시 추천받기(제외 키) · 코스 제목 · 7개 카테고리 추론** |
-| Spring 작업 | 없음 | 요청 DTO 확장 + AI 호출 + 응답 매핑 |
-| 카카오 호출 | Spring | AI 서버 (Spring은 호출 안 함) |
+- 앱 요청 `RecommendCoursesRequest`에 `placeCount`(3~5)·`categorySequence`·`requiredPlaceOrder`·`excludeCandidateKeys`가 추가되었습니다.
+- 카카오 검색은 AI 서버가 합니다. 코스 추천에서 Spring은 카카오를 호출하지 않습니다.
+- 재시도하지 않고, 실패하면 다른 방식으로 대신 추천하지 않습니다.
+- 공동 장소(`source: "SHARED"`)는 아직 보내지 않습니다(서버 미지원).
 
-### B를 고를 때 Spring → AI 요청
+### Spring → AI 요청
 
 ```json
 {
@@ -187,31 +186,20 @@ Spring이 할 일:
 | AI 필드 | Spring에서 채우는 값 |
 |---|---|
 | `anchor` | 기준 장소면 `{type:"PLACE", placeId: anchorSavedPlaceId}`, 지역이면 `{type:"REGION", regionId}` |
-| `placeCount` · `categorySequence` · `requiredPlaceOrder` | **앱 요청에 새로 받아야 함** (지금 `RecommendCoursesRequest`에는 없음). REGION이면 `requiredPlaceOrder`를 보내지 않음(보내면 400) |
+| `placeCount` · `categorySequence` · `requiredPlaceOrder` | 앱 요청(`RecommendCoursesRequest`) 값을 그대로 전달. REGION이면 `requiredPlaceOrder`를 보내지 않음(보내면 400) |
 | `anchorPlace` / `savedPlaces[]` | `SavedPlace` → `placeId=id`, `source="PERSONAL"`, `name`, `address=roadAddress ?: address`, `latitude=lat`, `longitude=lng` (최대 500곳) |
-| `savedPlaces[].categoryCode` | 없으면 `null` → AI가 추론. 있으면 넣기: 카카오 `CE7→CAFE`, `CT1→CULTURE`, `AT4→WALK`, `FD6→MEAL`(술집은 AI 추론에 맡기려면 `null`) |
+| `savedPlaces[].categoryCode` | 보관함의 카카오 카테고리 그룹 코드로 변환(`CourseCategory.fromKakaoGroupCode`). 변환되지 않으면 `null` → AI가 추론 |
 | 공동 장소 | 커플 공동 장소가 생기면 `source:"SHARED"`로 함께 넣기. 상대의 비공개 보관함은 넣지 않기 |
 
-**지역 ID가 서로 다릅니다** ⚠️
-
-| Spring `SupportedArea` | AI `regionId` |
-|---|---|
-| `JAMSIL` | `JAMSIL` |
-| `SEONGSIN` | **`SUNGSHIN`** |
-| `HANSEONG` | **`HANSUNG`** |
-| `HYEHWA` | `HYEHWA` |
-| `SEOCHON` | `SEOCHON` |
-| `YEONNAM` | `YEONNAM` |
-
-→ 매핑하거나 한쪽 이름으로 통일 (결정 필요 ④)
+**지역 ID**: Spring `SupportedArea`가 AI `regionId`와 같은 이름(`JAMSIL`·`SUNGSHIN`·`HANSUNG`·`HYEHWA`·`SEOCHON`·`YEONNAM`)으로 통일되어 그대로 보냅니다.
 
 ### AI 응답 → Spring `CourseRecommendationResponse` 매핑
 
 | Spring | AI | 비고 |
 |---|---|---|
-| `status` | `courses`가 비었으면 `NOT_ENOUGH_CANDIDATES` | AI `reason`: `INSUFFICIENT_PLACES`·`UNSUPPORTED_REGION`·`NO_MORE_COURSES` |
+| `status` · `reason` | `courses`가 비었으면 `NOT_ENOUGH_CANDIDATES` + AI `reason` | `reason`: `INSUFFICIENT_PLACES`·`UNSUPPORTED_REGION`·`NO_MORE_COURSES`. 코스가 있으면 `OK`, `reason: null` |
 | `courses[].candidateKey` | `candidateKey` | 이번 응답에서만 쓰는 값, 영구 ID 아님 |
-| (없음) | `title` | 예: "연남 맛집·카페·놀거리·술집 코스" — 추가 권장 |
+| `title` | `title` | 예: "연남 맛집·카페·놀거리·술집 코스" |
 | `totalWalkMinutes` | `totalWalkingMinutes` | |
 | `places[].order` | `visitOrder` | |
 | `places[].savedPlaceId` | `placeId` (`source`가 PERSONAL·SHARED일 때) | 외부 후보는 `placeId: null`, `source: "EXTERNAL"` |
@@ -278,8 +266,8 @@ curl -s -X POST http://127.0.0.1:8001/internal/v1/course-recommendations \
 | ① | ~~카카오 장소 ID(`providerPlaceId`) 전달 방식~~ | ✅ **반영 완료** — 후보·추천 외부 장소에 `provider`·`providerPlaceId` 추가 |
 | ② | ~~주소 한 칸 vs 지번·도로명 두 칸~~ | ✅ **반영 완료** — `roadAddress`·`jibunAddress` 추가 (`address`는 표시용으로 유지) |
 | ③ | 보관함에 `categoryCode`(7개 코드) 저장 여부 | 저장 권장 → 추천 정확도↑, AI의 카테고리 추론용 카카오 호출↓ |
-| ④ | 지역 ID 표기 (`SEONGSIN`/`SUNGSHIN`, `HANSEONG`/`HANSUNG`) | 한쪽으로 통일. 바꾸는 쪽 합의 |
-| ⑤ | 코스 추천 엔진: Spring 유지(A) vs AI R01 위임(B) | B. 앱 요청에 `placeCount`·`categorySequence`·`requiredPlaceOrder` 추가 필요 |
+| ④ | ~~지역 ID 표기~~ | ✅ **반영 완료** — Spring이 AI 표기(`SUNGSHIN`·`HANSUNG`)로 통일 |
+| ⑤ | ~~코스 추천 엔진: Spring 유지 vs AI R01 위임~~ | ✅ **반영 완료** — AI R01 위임 (5절) |
 | ⑥ | 블로그 태그(`tags`)를 보관함에 저장할지, 언제 숨길지 | 숨김은 AI 서버가 처리(`tagPostCount < 3` → `tags: []`). 시연에서 태그를 보여 주므로 보관함 저장 필요 |
 | ⑦ | P03·P04 재시도 제거, read-timeout 30초 | 2절대로 |
 | ⑧ | `sharedText` 길이 제한 2,000 → 늘리기 | AI는 20,000자까지 받음 |
