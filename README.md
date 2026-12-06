@@ -128,7 +128,7 @@
 ## 빠른 시작 (API 키 없이)
 ```bash
 pip install -r requirements.txt
-pip install -r requirements-api.txt   # AI 내부 API 테스트용 (없으면 tests/test_ai_api.py 는 건너뜀)
+pip install -r requirements-api.txt   # 선택: 태그·비전 LLM 폴백(OpenAI)까지 쓰려면 (requirements.txt 포함)
 python -m pytest -q                 # 테스트
 python eval/run_eval.py             # 가상 데이터 평가 → eval/report.md
 
