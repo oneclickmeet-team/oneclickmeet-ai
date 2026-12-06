@@ -24,6 +24,11 @@
 
 ## 버전 기록
 
+### v2.1 이후 변경 (2026-11-10 · 11-25) — 태그 노출 기준 · 가격 필드
+워크플로우 버전 표기(`2.1`)는 그대로입니다.
+- 태그를 판단한 블로그 글이 3개 미만이면 `tags`를 빈 배열로 줍니다(근거 부족). `tagPostCount`는 그대로 줍니다.
+- 장소 인식 후보(P03·P04)에 `price`를 추가했습니다. AI는 가격을 추출하지 않으므로 항상 `null`이고, 사용자가 앱에서 직접 입력합니다.
+
 ### v2.1 이후 변경 (2026-11-06) — 백엔드 저장용 장소 ID·주소 필드
 워크플로우 버전 표기(`2.1`)는 그대로입니다. 백엔드 연동 정리는 **[docs/BACKEND_INTEGRATION.md](docs/BACKEND_INTEGRATION.md)**.
 - 장소 후보(P02·P03·P04·교체 후보)와 추천 코스의 외부 장소에 `provider`(`KAKAO`·`DEMO`)·`providerPlaceId`(카카오 장소 id)를 추가했습니다. Spring 보관함의 저장 키로 씁니다.
@@ -114,6 +119,7 @@
 | 문서 | 내용 |
 |---|---|
 | [docs/API_CONVENTION.md](docs/API_CONVENTION.md) | **AI 내부 API·에러 코드·환경 변수·추천 규칙** |
+| [docs/BACKEND_INTEGRATION.md](docs/BACKEND_INTEGRATION.md) | Spring 백엔드 연동 가이드 (서버 설정·엔드포인트별 요청/응답·저장 필드 매핑·오류 처리) |
 | [docs/03_product_plan.md](docs/03_product_plan.md) | 현재 제품 범위와 미구현 항목. 부록은 v0.2 기획 기록 |
 | [docs/04_data_sources.md](docs/04_data_sources.md) | 데이터 출처별 사용 여부 (링크 메타 정보, OCR·비전 LLM 실측, 도보 시간 추정) |
 | [docs/02_workflow.md](docs/02_workflow.md) | 저장 파이프라인 설계 |
@@ -122,6 +128,7 @@
 ## 빠른 시작 (API 키 없이)
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-api.txt   # AI 내부 API 테스트용 (없으면 tests/test_ai_api.py 는 건너뜀)
 python -m pytest -q                 # 테스트
 python eval/run_eval.py             # 가상 데이터 평가 → eval/report.md
 
@@ -149,7 +156,7 @@ python3 -m placeflow api --port 8001               # → http://127.0.0.1:8001/d
 brew install tesseract tesseract-lang     # macOS (한국어 데이터 포함)
 tesseract --list-langs | grep kor         # kor 이 보이면 준비 완료
 ```
-설치 후 서버를 다시 켜면 실험 화면의 OCR 선택지에서 'Tesseract'가 기본으로 선택됩니다.
+설치 후 AI 내부 서버를 다시 켜면 P04(캡쳐 인식)에서 Tesseract를 씁니다. 로컬 실험 화면에서는 OCR 선택지의 기본값이 'Tesseract'가 됩니다.
 
 ## 비전 LLM 폴백 (선택)
 OCR + 규칙 기반으로 추출하지 못한 캡쳐만 이미지를 비전 LLM으로 보냅니다. `.env`에 아래를 넣고 서버를 다시 켭니다.
@@ -243,7 +250,7 @@ placeflow/
   web/index.html   (로컬 전용) v1 실험 화면   ·  web/legacy.html  v0.2 화면
   ai_api/          AI 내부 서버 (FastAPI, /internal/v1) — main.py · schemas.py(camelCase DTO) · convert.py · errors.py(ProblemDetail) · deps.py · routers/
   v3/              v1 워크플로우 (폴더 이름은 Figma 와이어프레임 V3 기준이라는 뜻)
-    service.py     화면 단위 서비스 (백엔드가 import 해서 쓰는 진입점)
+    service.py     화면 단위 서비스 (로컬 실험 화면·테스트용. Spring 백엔드는 /internal/v1 API를 호출)
     api.py         (로컬 전용) 실험 화면용 /api/v3/* 라우터 · 응답 봉투 · 에러 코드
     save_flow.py   후보 찾기 (장소별 묶음 · 확실한 일치/비슷한 이름 판정)
     recommend.py   추천 엔진 v2 (카테고리 순서·필수 장소 위치) · 교체 후보 · 주변 놀거리
@@ -259,7 +266,7 @@ tests/             pytest (fixtures/ 실제 캡션 사례)
 ```
 
 ## 알려진 한계
-마지막 확인: 2026-11-04
+마지막 확인: 2026-12-07
 
 **장소 인식**
 - **인스타그램은 사진 안의 장소를 링크만으로 읽지 못합니다.** 서버는 메타 정보만 읽습니다. 사진에만 장소가 있는 게시물은 캡쳐를 올려야 합니다. 비로그인 요청은 차단되거나 응답이 달라질 수 있습니다.
@@ -283,7 +290,7 @@ tests/             pytest (fixtures/ 실제 캡션 사례)
 
 **태그**
 - 태그 판단에 OpenAI(유료)를 씁니다. 장소 1곳당 1회 호출하고, 같은 가게는 24시간 동안 다시 호출하지 않습니다.
-- 태그는 네이버의 실제 리뷰 선택 횟수가 아니라 **블로그 제목·요약을 LLM 이 판단한 글 수**입니다. 요약이 짧아서 블로그 글이 적은 가게는 태그가 비거나 적습니다.
+- 태그는 네이버의 실제 리뷰 선택 횟수가 아니라 **블로그 제목·요약을 LLM 이 판단한 글 수**입니다. 요약이 짧아서 블로그 글이 적은 가게는 태그가 비거나 적고, 판단한 글이 3개 미만이면 태그를 내려 주지 않습니다.
 
 **외부 API 확인 범위**
 - 카카오 로컬은 실제 키로 키워드 검색을 확인했습니다. 네이버 블로그 태그는 실제 호출에서 `tag_source: naver_blog` 응답을 확인했지만 태그 품질은 평가하지 않았습니다.
@@ -295,7 +302,7 @@ tests/             pytest (fixtures/ 실제 캡션 사례)
 - 검증 단계에서 따로 만든 held-out 8건(`eval/heldout/`)은 처음에 **78%**(전 필드 일치 7/9)였고, 실패를 고친 뒤에는 8/9입니다. 고친 뒤라 더는 held-out이 아니므로, 실제 캡쳐·링크로 새 정답셋을 만들어야 합니다.
 
 **범위·보안**
-- `(확장)` 필드(묶음 `groups`, `placeId`·`source`, `excludeCandidateKeys`, 교체 API 등)는 TRD 초안에 없는 제안이라 서버 담당과 합의가 필요합니다.
+- `(확장)` 필드(묶음 `groups`, `placeId`·`source`, `excludeCandidateKeys`, `providerPlaceId`, `extraImages`)는 TRD 초안에 없던 것으로, 서버가 연동 코드에서 사용하고 있습니다. 교체 후보 확장 API는 아직 서버에서 쓰지 않습니다.
 - 커플 연결(초대·수락)은 범위 밖입니다.
 - 개인정보: 저장되는 `raw_excerpt` 에서 주민번호 형식·이메일·@계정·휴대폰 번호를 가리고, 휴대폰(01x) 번호는 장소 전화번호로 저장하지 않습니다. 비전 LLM 폴백을 켜면 OCR로 추출하지 못한 캡쳐 원본이 외부 LLM으로 전송됩니다.
 - 링크 수집기는 사설·루프백 주소로 가는 요청과 리다이렉트를 막습니다(SSRF 기본 방어). 서버 배포 시에는 별도 프록시/허용 목록을 권장합니다.
