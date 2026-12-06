@@ -3,7 +3,7 @@
 > **범위:** Spring Boot → FastAPI **AI 내부 API**만 다룬다(장소 후보·인식·코스 추천). 회원·보관함·코스 저장·공유는 Spring Boot 소관이다(TRD 부록 A).
 > - 기준 문서: 원클릭밋 TRD v1.0 (2026-10-18). 앱이 부르는 공개 API(`/api/v1`)는 TRD 부록 A를 따른다.
 > - 구현: AI 로직 `placeflow/v3/` · AI 내부 서버 `placeflow/ai_api/` (Python 3.10+, FastAPI, pydantic v2)
-> - 실행: `python -m placeflow api --port 8001` → Swagger `http://127.0.0.1:8001/docs`, 명세 파일 `docs/openapi.json`
+> - 실행: `python -m placeflow api --port 8001` → Swagger `http://127.0.0.1:8001/docs`, 명세 파일 `http://127.0.0.1:8001/openapi.json`
 > - "V3"는 Figma 와이어프레임 버전이고, 워크플로우 버전은 **v2.1**이다.
 
 ---
