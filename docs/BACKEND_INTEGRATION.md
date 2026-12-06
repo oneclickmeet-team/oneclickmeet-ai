@@ -1,7 +1,7 @@
 # 백엔드(Spring Boot) ↔ AI 서버(FastAPI) 연동 가이드
 
 > 대상: 백엔드 작업자 · 작성: AI 파트 · 기준: AI 워크플로우 v2.1 (2026-11-06)
-> 상세 명세: [API_CONVENTION.md](API_CONVENTION.md) · OpenAPI: [openapi.json](openapi.json) · 실행 후 Swagger `http://127.0.0.1:8001/docs`
+> 상세 명세: [API_CONVENTION.md](API_CONVENTION.md) · 실행 후 Swagger `http://127.0.0.1:8001/docs` · OpenAPI `http://127.0.0.1:8001/openapi.json`
 >
 > 이 문서는 **지금 `oneclickmeet-server` 코드 기준으로 무엇을 바꿔야 붙는지**를 정리한 것입니다.
 > 필드 하나하나의 규칙은 API_CONVENTION.md에 있습니다.

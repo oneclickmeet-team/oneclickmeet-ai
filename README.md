@@ -139,7 +139,7 @@ python3 -m pip install -r requirements-api.txt     # fastapi · uvicorn · pytho
 python3 -m placeflow api --port 8001               # → http://127.0.0.1:8001/docs (Swagger)
 # 배포: uvicorn placeflow.ai_api.main:app --host 0.0.0.0 --port 8001   (AI_SERVICE_KEY 설정 권장)
 ```
-- 엔드포인트·DTO·오류 코드: [docs/API_CONVENTION.md](docs/API_CONVENTION.md), 명세 파일 [docs/openapi.json](docs/openapi.json)
+- 엔드포인트·DTO·오류 코드: [docs/API_CONVENTION.md](docs/API_CONVENTION.md), 명세 파일은 서버 실행 후 `http://127.0.0.1:8001/openapi.json`
 - 장소 검색: `.env`에 `SEARCH_PROVIDER=kakao` + `KAKAO_REST_API_KEY`
 - 장소 태그(선택): `.env`에 `NAVER_CLIENT_ID` + `NAVER_CLIENT_SECRET` (NAVER API HUB, 검색 > 블로그) + `OPENAI_API_KEY`
 - 스크린샷을 처리하려면 서버에 `tesseract` + 한국어 데이터가 있거나, 비전 LLM 폴백을 켜야 합니다(아래).
